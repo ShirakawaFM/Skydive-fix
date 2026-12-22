@@ -316,8 +316,12 @@ if ($NoRestart) {
 
 Write-Host ''
 Write-Host '========================================================' -ForegroundColor Green
-Write-Host '  修复完成！关闭代理会自动恢复直连，不影响其他软件。' -ForegroundColor Green
-Write-Host '  手动切直连：-Direct    完全卸载：-Uninstall' -ForegroundColor Green
+if ($NoWatch) {
+    Write-Host '  修复完成！未装看门狗，关闭代理后请运行 Skydive-recover.cmd 或 -Direct 恢复直连。' -ForegroundColor Green
+} else {
+    Write-Host '  修复完成！关闭代理会自动恢复直连，不影响其他软件。' -ForegroundColor Green
+}
+Write-Host '  一键恢复：Skydive-recover.cmd    手动直连：-Direct    卸载：-Uninstall' -ForegroundColor Green
 Write-Host '========================================================' -ForegroundColor Green
 Write-Host ''
 exit 0
