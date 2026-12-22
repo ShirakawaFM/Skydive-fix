@@ -2,7 +2,7 @@
 
 一键修复 ChatGPT 桌面端（Codex 架构）出现的 **"Reconnecting… waiting for network / 等待网络"** 假断线，以及 **Skydive 一直转圈** 的问题。
 
-适用于 Windows 10 / 11，无需安装、无需配置，双击即用。
+适用于 Windows 10 / 11，无需安装、无需配置，双击即用。**关闭代理后会自动恢复直连，不会拖累其他软件。**
 
 ---
 
@@ -32,47 +32,48 @@
 
 1. 下载 [`Skydive-fix.cmd`](Skydive-fix.cmd) 到桌面或任意目录。
 2. **双击运行**（会自动请求管理员权限）。
-3. 补丁会自动读取 Windows 系统代理，校验连通性，修复全部三层配置，然后重启 explorer、ChatGPT 和 Skydive。
+3. 补丁自动读取系统代理、校验连通性、修复三层配置、安装看门狗，然后重启 explorer、ChatGPT 和 Skydive。
 
 全程无需输入任何东西（前提是系统代理已配置且可用）。
 
-### 指定代理地址
+### 参数
 
-如果系统代理未开启，或想手动指定：
+| 参数 | 作用 |
+|---|---|
+| `Skydive-fix.cmd http://IP:端口` | 手动指定代理地址 |
+| `Skydive-fix.cmd -NoRestart` | 只修配置，不重启应用与桌面 |
+| `Skydive-fix.cmd -NoWatch` | 不安装自动降级看门狗 |
+| `Skydive-fix.cmd -Direct` | 立即切回直连（清除全部补丁代理设置） |
+| `Skydive-fix.cmd -Uninstall` | 完全卸载：移除看门狗、恢复直连、还原 `config.toml` |
 
-```bat
-Skydive-fix.cmd http://192.168.1.30:7890
-```
+### 关闭代理后的效果（重点）
 
-### 只修复、不重启
+补丁默认会安装一个名为 `Skydive-fix-Watch` 的当前用户计划任务，**每分钟静默检测一次代理状态**：
 
-```bat
-Skydive-fix.cmd -NoRestart
-```
+- **代理软件关闭 / 系统代理关闭 / 代理端口不通** → 自动清除用户级代理环境变量、重置 WinHTTP 为直连、移除 `~/.codex/.env` 中的代理行。此时系统、浏览器和其他所有软件都回到正常直连状态，**不会残留死代理把网络锁死**。
+- **代理重新开启** → 自动重新写入三层代理配置，ChatGPT 与 Skydive 恢复可用。
+- 状态切换会记录到 `~/.codex/.skydive-fix-watch.log`。
 
-### 回退 / 卸载
+另外，**首次运行时代理没开也不会搞坏网络**：补丁检测到端口不通会直接保持直连，绝不写入失效地址。
 
-```bat
-Skydive-fix.cmd -Uninstall
-```
-
-会清除用户级代理环境变量、重置 WinHTTP 代理为直连，并从时间戳备份恢复 `~/.codex/.env`。
+> 提示：如果关闭代理时 Skydive 窗口已经打开并卡住，重新打开一次 Skydive 即可（已运行的进程不会自动继承新的环境变量；ChatGPT 主窗口与浏览器不受影响）。
 
 ## 补丁做了什么
 
-1. 自动探测系统代理（也可手动传入），先测试代理端口是否可连，不通则直接报错退出。
-2. 备份 `~/.codex/.env` 为 `.env.bak-skydive-fix-<时间戳>`，再更新其中三个代理地址与 `NO_PROXY`。
-3. 检查 `~/.codex/config.toml` 中是否残留指向 `127.0.0.1` 的 `openai_base_url`，发现则自动注释掉（同样先备份）。
+1. 自动探测系统代理（也可手动传入），先用 TCP 快速探测端口；**不通则保持直连，不写入任何代理**。
+2. 备份 `~/.codex/.env` 为 `.env.bak-skydive-fix-original`，更新其中三个代理地址与 `NO_PROXY`。
+3. 检查 `~/.codex/config.toml` 中是否残留指向 `127.0.0.1` 的 `openai_base_url`，发现则备份并注释掉。
 4. `netsh winhttp import proxy source=ie` 同步 WinHTTP 代理，使其与系统代理一致。
 5. 写入用户级 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY` 环境变量，让 Skydive 这类独立进程继承。
 6. 用系统自带 `curl.exe` 实测 `chatgpt.com` 连通性。
-7. 重启 explorer.exe、ChatGPT 与 Skydive，使配置生效。
+7. 安装 `Skydive-fix-Watch` 看门狗，实现代理关闭自动降级、开启自动恢复。
+8. 重启 explorer.exe、ChatGPT 与 Skydive，使配置生效。
 
 ## 注意
 
-- 如果以后更换代理地址，需要重新运行一次本补丁，或同步修改上述三处。
-- 所有改动都有备份，可随时用 `-Uninstall` 回退。
+- 如果以后**更换代理地址**，重新运行一次本补丁即可（看门狗会跟随状态文件里的新地址）。
 - 补丁只改代理相关配置，不会触碰登录凭据、对话记录或 `auth.json`。
+- 完全不想保留看门狗时运行 `Skydive-fix.cmd -Uninstall`。
 
 ## License
 
